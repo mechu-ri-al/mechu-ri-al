@@ -391,13 +391,15 @@ function makeCanvas(size = 256) {
   c.width = size; c.height = size;
   return c;
 }
-function rnd(seedRef) { // deterministic-ish pseudo random so textures look stable
+function rnd(seedRef) { // deterministic pseudo random (always 0..1) so textures look stable
   seedRef.s = (seedRef.s * 16807) % 2147483647;
+  if (seedRef.s <= 0) seedRef.s += 2147483646;
   return (seedRef.s - 1) / 2147483646;
 }
 function seedFromHex(hex) {
   const { r, g, b } = hexToRgb(hex);
-  return { s: ((r * 73856093) ^ (g * 19349663) ^ (b * 83492791)) % 2147483647 || 12345 };
+  const v = (((r * 73856093) ^ (g * 19349663) ^ (b * 83492791)) >>> 0);
+  return { s: (v % 2147483646) + 1 };
 }
 
 function makeWoodTexture(colorHex) {
@@ -2637,22 +2639,33 @@ function animate(t) {
 }
 
 async function main() {
-  buildInspectorDOM();
-  bindUI();
-  bindInspectorEvents();
-  initSketch();
-  const ok = initThree();
-  if (ok) {
-    const fromHash = await tryLoadFromHash();
-    if (!fromHash) loadExample();
-    applyLighting(state.lighting);
-    setView('입체', true);
-    syncAll();
-    requestAnimationFrame(animate);
-  } else {
-    syncAll();
+  try {
+    buildInspectorDOM();
+    bindUI();
+    bindInspectorEvents();
+    initSketch();
+    const ok = initThree();
+    if (ok) {
+      const fromHash = await tryLoadFromHash();
+      if (!fromHash) loadExample();
+      applyLighting(state.lighting);
+      setView('입체', true);
+      syncAll();
+      requestAnimationFrame(animate);
+    } else {
+      syncAll();
+    }
+    const fb = $('#fallback'); if (fb && ok) fb.hidden = true;
+  } catch (err) {
+    console.error('초기화 오류', err);
+    const fb = $('#fallback');
+    if (fb) {
+      fb.hidden = false;
+      const h = $('h2', fb);
+      if (h) h.textContent = '😢 3D 화면을 준비하다가 문제가 생겼어요';
+    }
+    return;
   }
-  const fb = $('#fallback'); if (fb && ok) fb.hidden = true;
   window.__DREAM3D_READY__ = true;
   window.__dream3d = {
     state, buildFromText, applyCommand, build3D, selectPart, syncAll, serializeState, encodeShare, decodeShare,
