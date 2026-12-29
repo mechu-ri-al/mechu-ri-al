@@ -813,7 +813,7 @@ function updateSelectionVisual() {
           mat.emissiveIntensity = (mesh.userData.baseIntensity || 1) * 1.6;
         } else {
           mat.emissive.set('#ffffff');
-          mat.emissiveIntensity = 0.16;
+          mat.emissiveIntensity = 0.07;
         }
       } else {
         mat.emissive.copy(mesh.userData.baseEmissive);
@@ -1486,10 +1486,13 @@ function buildFromText(text, chosenMaterial) {
 /* ---------------------------------------------------------
    11. “3D로 만들기!” — 그림 + 말 조합
    --------------------------------------------------------- */
-function makeSketchPart(sample, pos, maxW) {
-  const aspect = clamp(sample.rows / sample.cols, 0.3, 3);
-  const w = maxW;
-  const h = maxW * aspect;
+function makeSketchPart(sample, pos, maxDim) {
+  // 가장 긴 변이 maxDim 이 되도록 비율을 지켜 맞춘다
+  const c = Math.max(1, sample.cols), r = Math.max(1, sample.rows);
+  let w, h;
+  if (c >= r) { w = maxDim; h = maxDim * (r / c); }
+  else { h = maxDim; w = maxDim * (c / r); }
+  w = clamp(w, 0.4, maxDim); h = clamp(h, 0.4, maxDim);
   const part = {
     id: newId(), role: '그림판', name: '그림 설계도', type: 'sketch',
     color: '#ffffff', material: '플라스틱',
@@ -1513,9 +1516,9 @@ function build3D() {
   let newParts = [];
   if (mode === 'sketch') {
     if (!sample) { toast('먼저 그림을 그리거나 사진을 올려 주세요!', 'warn'); return; }
-    const aspect = clamp(sample.rows / sample.cols, 0.3, 3);
-    const h = 3.6 * aspect;
-    newParts.push(makeSketchPart(sample, [0, h / 2 + 0.25, 0, 1.0], 3.6));
+    const sp = makeSketchPart(sample, [0, 0, 0, 1.0], 3.6);
+    sp.pos.y = sp.size.h / 2 + 0.25;
+    newParts.push(sp);
   } else if (mode === 'text') {
     if (!text) { toast('만들고 싶은 것을 글로 적거나 아래 예시를 눌러 보세요!', 'warn'); return; }
     newParts = textParts;
@@ -1524,15 +1527,15 @@ function build3D() {
       newParts = textParts;
       if (sample) {
         // 그림은 모델 뒤쪽에 세워진 ‘설계도 판’으로
-        const panelW = 3.2;
-        const aspect = clamp(sample.rows / sample.cols, 0.3, 3);
-        const h = panelW * aspect;
-        newParts.push(makeSketchPart(sample, [0, h / 2 + 0.1, -3.0, 0.4], panelW));
+        const sp = makeSketchPart(sample, [0, 0, -3.0, 0.4], 3.0);
+        sp.pos.y = sp.size.h / 2 + 0.1;
+        sp.name = '그림 설계도 판';
+        newParts.push(sp);
       }
     } else if (sample) {
-      const aspect = clamp(sample.rows / sample.cols, 0.3, 3);
-      const h = 3.6 * aspect;
-      newParts.push(makeSketchPart(sample, [0, h / 2 + 0.25, 0, 1.0], 3.6));
+      const sp = makeSketchPart(sample, [0, 0, 0, 1.0], 3.6);
+      sp.pos.y = sp.size.h / 2 + 0.25;
+      newParts.push(sp);
     } else {
       toast('그림을 그리거나, 만들고 싶은 것을 말·글로 설명해 주세요!', 'warn');
       return;
