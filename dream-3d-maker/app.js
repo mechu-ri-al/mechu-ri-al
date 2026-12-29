@@ -10,6 +10,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 /* ---------------------------------------------------------
    0. 작은 도우미들
    --------------------------------------------------------- */
+// 오류 수집(검증·문제 신고용)
+window.__dream3dErrors = window.__dream3dErrors || [];
+window.addEventListener('error', ev => { window.__dream3dErrors.push('ERROR: ' + (ev.message || String(ev.error))); });
+window.addEventListener('unhandledrejection', ev => { window.__dream3dErrors.push('REJECTION: ' + String(ev.reason && (ev.reason.stack || ev.reason.message || ev.reason))); });
+
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const uidCounter = { n: 1 };
@@ -692,7 +697,7 @@ function buildSketchMesh(part) {
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      col.setRGB(cell.rgb[0] / 255, cell.rgb[1] / 255, cell.rgb[2] / 255);
+      col.setRGB(cell.rgb[0] / 255, cell.rgb[1] / 255, cell.rgb[2] / 255, THREE.SRGBColorSpace);
       mesh.setColorAt(i, col);
     });
   }
@@ -802,8 +807,14 @@ function updateSelectionVisual() {
         mesh.userData.baseIntensity = (mat.emissiveIntensity != null) ? mat.emissiveIntensity : 1;
       }
       if (sel) {
-        mat.emissive.set('#ffb703');
-        mat.emissiveIntensity = Math.max(mesh.userData.baseIntensity || 1, 0.55);
+        const be = mesh.userData.baseEmissive;
+        const isGlow = (be.r + be.g + be.b) > 0.05;
+        if (isGlow) {
+          mat.emissiveIntensity = (mesh.userData.baseIntensity || 1) * 1.6;
+        } else {
+          mat.emissive.set('#ffffff');
+          mat.emissiveIntensity = 0.16;
+        }
       } else {
         mat.emissive.copy(mesh.userData.baseEmissive);
         mat.emissiveIntensity = mesh.userData.baseIntensity;
@@ -974,7 +985,7 @@ function bindInspectorEvents() {
       pushUndo();
       part.material = t.value;
       syncScene(); renderPartsList();
-      toast(`'${part.name}' 재질을 ${part.material}(으)로 바꿨어요!`);
+      toast(`'${part.name}' 재질을 ${part.material} 재질로 바꿨어요!`);
     }
   });
   insp.addEventListener('click', e => {
@@ -2669,6 +2680,7 @@ async function main() {
   window.__DREAM3D_READY__ = true;
   window.__dream3d = {
     state, buildFromText, applyCommand, build3D, selectPart, syncAll, serializeState, encodeShare, decodeShare,
+    errors: () => window.__dream3dErrors.slice(),
     drawTestSketch() {
       sctx.clearRect(0, 0, SW, SH);
       sctx.save();
