@@ -6,7 +6,7 @@
   <title>상상 3D 공작소 — 그림과 말로 만드는 3D 설계 스튜디오</title>
   <meta name="description" content="아이들이 그림과 말로 설계하면 진짜 3D로 태어나고, 직접 고치고, 친구와 공유할 수 있는 무료 3D 설계 스튜디오">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%8A%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
   <script type="importmap">
   {
     "imports": {
@@ -107,17 +107,25 @@
                 <button data-mode="sketch" type="button">그림만 입체로</button>
                 <button data-mode="text" type="button">말/글 부품만</button>
               </div>
-              <label class="inline-field">재질
-                <select id="build-material">
-                  <option value="">자동 추천</option>
-                  <option value="나무">나무</option>
-                  <option value="금속">금속</option>
-                  <option value="플라스틱">플라스틱</option>
-                  <option value="유리">유리</option>
-                  <option value="골판지">골판지</option>
-                  <option value="점토">점토</option>
-                </select>
-              </label>
+              <div class="build-selects">
+                <label class="inline-field">재질
+                  <select id="build-material">
+                    <option value="">자동 추천</option>
+                    <option value="나무">나무</option>
+                    <option value="금속">금속</option>
+                    <option value="플라스틱">플라스틱</option>
+                    <option value="유리">유리</option>
+                    <option value="골판지">골판지</option>
+                    <option value="점토">점토</option>
+                  </select>
+                </label>
+                <label class="inline-field">그림 입체
+                  <select id="build-style" title="그림을 3D로 바꾸는 방식">
+                    <option value="smooth">매끄러운 입체 (기본)</option>
+                    <option value="voxel">블록(복셀)</option>
+                  </select>
+                </label>
+              </div>
             </div>
             <button id="btn-build" class="btn build-btn" type="button">✨ 3D로 만들기!</button>
           </div>
@@ -157,9 +165,9 @@
           </div>
           <select id="light-select" title="조명 분위기">
             <option value="교실">💡 조명: 교실</option>
-            <option value="햇빛">☀️ 조명: 햇빛</option>
+            <option value="햇빛">☀️ 조명: 맑은 낮</option>
             <option value="노을">🌇 조명: 노을</option>
-            <option value="스튜디오">🎬 조명: 스튜디오</option>
+            <option value="스튜디오">🎬 조명: 전시장</option>
           </select>
           <label class="toggle"><input type="checkbox" id="auto-rotate"> 자동 회전</label>
         </div>
@@ -214,6 +222,13 @@
               <option value="점토">점토</option>
             </select>
           </div>
+          <div class="ins-group" id="ins-sketch-group" hidden>
+            <div class="ins-label">그림 입체 방식</div>
+            <select id="ins-sketch-style">
+              <option value="smooth">매끄러운 입체</option>
+              <option value="voxel">블록(복셀)</option>
+            </select>
+          </div>
           <div class="ins-actions">
             <button id="btn-dup" class="btn ghost" type="button">📋 복제</button>
             <button id="btn-del" class="btn danger" type="button">🗑 삭제</button>
@@ -248,7 +263,7 @@
       <ol class="guide-steps">
         <li><b>그림으로 설계해요.</b> 펜·네모·동그라미·세모로 그리거나, 종이에 그린 설계도를 <b>사진으로 올려요</b>. 사진 위에 따라 그려도 돼요.</li>
         <li><b>말이나 글로 설명해요.</b> 마이크(🎤)를 눌러 말하거나 글로 적어요. 예: “태양광 패널이 있는 빨간 지붕 나무집”.</li>
-        <li><b>“✨ 3D로 만들기!”</b>를 누르면 진짜 3D 모델이 태어나요. 그림은 입체 블록으로, 말은 여러 부품(지붕·바퀴·로켓 몸통…)으로 조립돼요.</li>
+        <li><b>“✨ 3D로 만들기!”</b>를 누르면 진짜 3D 모델이 태어나요. 그림은 그린 모양 그대로 매끄러운 입체(기본)로, 말은 여러 부품(지붕·바퀴·로켓 몸통…)으로 조립돼요. 그림 입체를 <b>블록(복셀)</b>로 바꿔 볼 수도 있어요.</li>
         <li><b>보고, 직접 고쳐요.</b> 3D 부품을 클릭해 색·재질·크기·위치·회전을 바꾸고, <b>“말/글로 고치기”</b>로 “지붕을 파란색으로”, “더 크게”, “바퀴 2개 추가”라고 말해요. <b>되돌리기(↶)</b>로 언제든 처음으로 돌아갈 수 있어요.</li>
         <li><b>공유해요.</b> “🔗 공유 링크”를 복사해 친구에게 보내면, 친구가 3D를 보며 <b>“복제해서 내 방식대로 고치기(리믹스)”</b>로 다시 설계할 수 있어요. “📸 3D 사진 저장”은 패들렛·수업 화면에 붙이기 좋은 PNG 파일을 만들어요.</li>
       </ol>
@@ -308,7 +323,7 @@
   </div>
   <noscript><p style="padding:24px;text-align:center">이 앱은 JavaScript가 필요해요.</p></noscript>
 
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js?v=5"></script>
   <script>
     setTimeout(function () {
       if (!window.__DREAM3D_READY__) {

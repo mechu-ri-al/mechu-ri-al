@@ -218,7 +218,10 @@ button { cursor: pointer; }
 .inline-field { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #3d4f72; }
 .inline-field select {
   border: 1.5px solid var(--line); border-radius: 9px; padding: 5px 8px; font-size: 12.5px; background: #fff;
+  min-width: 0; flex: 1;
 }
+.build-selects { display: flex; gap: 8px; flex-wrap: wrap; }
+.build-selects .inline-field { flex: 1 1 130px; }
 .build-btn {
   width: 100%; padding: 14px 10px; font-size: 17px; border-radius: 14px;
   background: linear-gradient(180deg, #ffa24d 0%, #ff6d5c 100%); color: #fff;
@@ -298,7 +301,7 @@ button { cursor: pointer; }
 }
 .nudge:active { background: var(--accent-soft); }
 .swatch-row { display: flex; flex-wrap: wrap; gap: 5px; }
-#ins-mat { border: 1.5px solid var(--line); border-radius: 9px; padding: 6px 8px; font-size: 12.5px; background: #fff; }
+#ins-mat, #ins-sketch-style { border: 1.5px solid var(--line); border-radius: 9px; padding: 6px 8px; font-size: 12.5px; background: #fff; }
 #ins-color { width: 34px; height: 26px; padding: 0; border: 1.5px solid var(--line); border-radius: 7px; background: #fff; cursor: pointer; }
 .ins-actions { display: flex; gap: 6px; margin-top: 8px; }
 .ins-actions .btn { flex: 1; padding: 9px 6px; font-size: 12.5px; }
