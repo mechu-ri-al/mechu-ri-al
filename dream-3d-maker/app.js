@@ -206,8 +206,8 @@ const LIGHTING = {
     hemiSky: '#aebcff', hemiGround: '#15151a', hemiInt: 0.38,
     keyColor: '#ffffff', keyInt: 3.0, keyPos: [5, 10, 8],
     fillColor: '#7fa5ff', fillInt: 0.7, fillPos: [-7, 4, 3],
-    rimColor: '#ff8fd0', rimInt: 1.25, rimPos: [-4, 4, -7],
-    envInt: 1.0, exposure: 1.1, floor: '#3b414d', floorRim: '#1d2129', ground: '#272b34', grid: 0.2, contact: 0.7,
+    rimColor: '#ff9cc8', rimInt: 0.95, rimPos: [-4, 4, -7],
+    envInt: 1.0, exposure: 1.08, floor: '#3a404b', floorRim: '#1d2129', ground: '#272b34', grid: 0.2, contact: 0.65,
   },
 };
 
@@ -1112,7 +1112,7 @@ function buildSmoothSketchMesh(part) {
   const M = MATERIALS[part.material] || MATERIALS['플라스틱'];
   const rough = clamp((M.roughness != null ? M.roughness : 0.4) + 0.06, 0.34, 0.86);
   const capMat = new THREE.MeshStandardMaterial({
-    map: set.map, roughness: rough,
+    map: set.map, bumpMap: set.bump || null, bumpScale: 0.3, roughness: rough,
     metalness: part.material === '금속' ? 0.4 : (part.material === '유리' ? 0.1 : 0.02),
     envMapIntensity: 0.85,
   });
@@ -1228,7 +1228,7 @@ function updateSelectionVisual() {
         if (sel) {
           const isGlow = base.e && (base.e.r + base.e.g + base.e.b) > 0.05;
           if (isGlow) mat.emissiveIntensity = (base.i || 1) * 1.5;
-          else { mat.emissive.set('#ffffff'); mat.emissiveIntensity = 0.07; }
+          else { mat.emissive.set('#ffffff'); mat.emissiveIntensity = 0.045; }
         } else {
           if (base.e) mat.emissive.copy(base.e);
           mat.emissiveIntensity = base.i;
@@ -1655,14 +1655,14 @@ function buildHouse(ctx, P) {
   parts.push(P('창문', '창문 3', 'window', winColor, '유리', [-W / 2 - winD / 2, 1.35, 0], [winD, winH, winW * 1.1]));
 
   // 굴뚝: 아랫부분이 지붕 속에 파묻혀 절대 뜨지 않는다
-  const chX = 0.95, chZ = -0.5, chW = 0.42, chH = 1.15;
+  const chX = 0.95, chZ = -0.62, chW = 0.42, chH = 1.15;
   const chTop = roofSurfaceY(roof, chX) + 0.78;
   parts.push(P('굴뚝', '굴뚝', 'box', ctx.partColors['굴뚝'] || '#b06a4f', '점토',
     [chX, chTop - chH / 2, chZ], [chW, chH, chW]));
 
-  // 태양광 패널: 왼쪽(-X) 지붕 경사면에 경사각과 똑같이 기울여 밀착
+  // 태양광 패널: 앞에서 잘 보이는 오른쪽(+X) 지붕 경사면에 경사각과 똑같이 기울여 밀착 (굴뚝과 겹치지 않게 z=0.15)
   if (ctx.has(/태양광|솔라|패널/)) {
-    const pl = placeSolarOnRoof(roof, -1, -0.82, 0, 1.35, 0.07, 1.0);
+    const pl = placeSolarOnRoof(roof, 1, 0.82, 0.15, 1.35, 0.07, 0.85);
     parts.push(P('태양광', '태양광 패널', 'solar', ctx.partColors['태양광'] || '#1c3f94', '금속', pl.pos, pl.size, pl.rot));
   }
   // 깃발: 용마루 한가운데(x=0, z=0)에 깃대 밑동이 딱 닿게
@@ -2028,7 +2028,7 @@ function build3D() {
   let newParts = [];
   if (mode === 'sketch') {
     if (!sample) { toast('먼저 그림을 그리거나 사진을 올려 주세요!', 'warn'); return; }
-    const sp = makeSketchPart(sample, [0, 0, 0, 1.0], 3.6, sketchStyle);
+    const sp = makeSketchPart(sample, [0, 0, 0, sketchStyle === 'voxel' ? 1.0 : 0.8], 3.6, sketchStyle);
     sp.pos.y = sp.size.h / 2; // 바닥(y=0)에 딱 닿게
     newParts.push(sp);
   } else if (mode === 'text') {
@@ -2045,7 +2045,7 @@ function build3D() {
         newParts.push(sp);
       }
     } else if (sample) {
-      const sp = makeSketchPart(sample, [0, 0, 0, 1.0], 3.6, sketchStyle);
+      const sp = makeSketchPart(sample, [0, 0, 0, sketchStyle === 'voxel' ? 1.0 : 0.8], 3.6, sketchStyle);
       sp.pos.y = sp.size.h / 2;
       newParts.push(sp);
     } else {
@@ -2830,6 +2830,31 @@ function chaikinClosed(pts, iter) {
   }
   return p;
 }
+function chaikinAdaptive(pts, iter, sharpDeg = 60) {
+  // 모서리가 날카로운 꼭짓점(각도가 큰 곳)은 그대로 두고, 완만한 곳만 둥글게 다듬는다
+  let p = pts;
+  for (let k = 0; k < iter; k++) {
+    const n = p.length;
+    if (n < 3) return p;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const prev = p[(i - 1 + n) % n], cur = p[i], next = p[(i + 1) % n];
+      const v1x = cur[0] - prev[0], v1y = cur[1] - prev[1];
+      const v2x = next[0] - cur[0], v2y = next[1] - cur[1];
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      let turn = 0;
+      if (l1 > 1e-9 && l2 > 1e-9) {
+        const dot = (v1x * v2x + v1y * v2y) / (l1 * l2);
+        turn = Math.acos(clamp(dot, -1, 1)) * 180 / Math.PI;
+      }
+      if (turn > sharpDeg) { out.push([cur[0], cur[1]]); continue; }
+      out.push([prev[0] * 0.25 + cur[0] * 0.75, prev[1] * 0.25 + cur[1] * 0.75]);
+      out.push([cur[0] * 0.25 + next[0] * 0.75, cur[1] * 0.25 + next[1] * 0.75]);
+    }
+    p = out;
+  }
+  return p;
+}
 function round4(v) { return Math.round(v * 10000) / 10000; }
 
 function gridToShapeData(gridStr) {
@@ -2842,8 +2867,8 @@ function gridToShapeData(gridStr) {
   const contours = [];
   for (const raw of loops) {
     if (raw.length < 4) continue;
-    let pts = simplifyClosedLoop(raw, 0.1);
-    pts = chaikinClosed(pts, 2);
+    let pts = simplifyClosedLoop(raw, 0.3);
+    pts = chaikinAdaptive(pts, 2, 60);
     const poly = pts.map(([px, py]) => [round4((px - cx) * scale), round4(-(py - cy) * scale)]);
     const area = Math.abs(polyArea(poly));
     if (area > 0.0004) contours.push({ poly, area });
@@ -2928,24 +2953,65 @@ function getSketchTextureSet(gridStr, info) {
     }
     px.putImageData(img, 0, 0);
   }
+  // 픽셀 격자 → 가까운 이웃으로 키운 뒤 아주 살짝만 흐리게(색 경계는 선명하게, 계단은 부드럽게)
   const mid = document.createElement('canvas');
   mid.width = Math.max(1, cols * 8); mid.height = Math.max(1, rows * 8);
   const mx = mid.getContext('2d');
-  mx.imageSmoothingEnabled = true;
-  if ('imageSmoothingQuality' in mx) mx.imageSmoothingQuality = 'high';
+  mx.imageSmoothingEnabled = false;
   mx.drawImage(pc, 0, 0, mid.width, mid.height);
   const out = makeCanvas(512);
   const ox = out.getContext('2d');
-  ox.imageSmoothingEnabled = true;
-  if ('imageSmoothingQuality' in ox) ox.imageSmoothingQuality = 'high';
-  ox.drawImage(mid, 0, 0, 512, 512);
+  if (typeof ox.filter === 'string') {
+    ox.filter = 'blur(2.2px)';
+    ox.imageSmoothingEnabled = true;
+    ox.drawImage(mid, 0, 0, 512, 512);
+    ox.filter = 'none';
+  } else {
+    ox.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ox) ox.imageSmoothingQuality = 'high';
+    ox.drawImage(mid, 0, 0, 512, 512);
+  }
   const tex = new THREE.CanvasTexture(out);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.anisotropy = 8;
   tex.repeat.set(1 / (cols * info.scale), 1 / (rows * info.scale));
   tex.offset.set(0.5, 0.5);
-  const set = { map: tex, dominant, cols, rows };
+  // 색 밝기로 만든 약한 높이 맵(색 경계가 살짝 도드라져 보이는 범프)
+  let bumpTex = null;
+  try {
+    const bc = document.createElement('canvas');
+    bc.width = cols; bc.height = rows;
+    const bctx = bc.getContext('2d');
+    if (bctx && typeof bctx.createImageData === 'function') {
+      const bimg = bctx.createImageData(cols, rows);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const v = cells[r][c] || [dom.r, dom.g, dom.b];
+        const lum = 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2];
+        const g = clamp(Math.round(96 + (lum / 255) * 64), 0, 255);
+        const i = (r * cols + c) * 4;
+        bimg.data[i] = g; bimg.data[i + 1] = g; bimg.data[i + 2] = g; bimg.data[i + 3] = 255;
+      }
+      bctx.putImageData(bimg, 0, 0);
+    }
+    const bmid = document.createElement('canvas');
+    bmid.width = Math.max(1, cols * 8); bmid.height = Math.max(1, rows * 8);
+    const bmx = bmid.getContext('2d');
+    bmx.imageSmoothingEnabled = false;
+    bmx.drawImage(bc, 0, 0, bmid.width, bmid.height);
+    const bout = makeCanvas(512);
+    const box = bout.getContext('2d');
+    box.imageSmoothingEnabled = true;
+    if (typeof box.filter === 'string') { box.filter = 'blur(3px)'; box.drawImage(bmid, 0, 0, 512, 512); box.filter = 'none'; }
+    else box.drawImage(bmid, 0, 0, 512, 512);
+    bumpTex = new THREE.CanvasTexture(bout);
+    bumpTex.colorSpace = THREE.NoColorSpace;
+    bumpTex.wrapS = bumpTex.wrapT = THREE.ClampToEdgeWrapping;
+    bumpTex.repeat.copy(tex.repeat);
+    bumpTex.offset.copy(tex.offset);
+    bumpTex.anisotropy = 4;
+  } catch (e) { bumpTex = null; }
+  const set = { map: tex, bump: bumpTex, dominant, cols, rows };
   if (sketchTexCache.size > 12) sketchTexCache.delete(sketchTexCache.keys().next().value);
   sketchTexCache.set(key, set);
   return set;
